@@ -12,11 +12,11 @@ import {
   text,
   WRONG,
 } from "../engine.ts";
-import { IMG_H, IMG_W, imgToQr, pictureBit, QR } from "../legacy.ts";
+import { IMG_H, IMG_W, imgToQr, pictureBit, QR } from "../picture.ts";
 import { bw, frame, grid, HERO, measured } from "../qr.ts";
 
-const plain = measured.opencv_2024_plain;
-const pattern = measured.opencv_2024_pattern;
+const solid = measured.opencv_solid;
+const pattern = measured.opencv_pattern;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const PX = 1070;
 const FROM = 47; // seconds into Bad Apple
@@ -83,43 +83,38 @@ function track(c: Ctx, y: number, fps: number, a: number, grow: number) {
 
 export const scan: Scene = {
   id: "scan",
-  card: "Why it didn't scan",
+  card: "Making it scan",
   lines: [
-    { text: "This is how the first version looked.", hold: 1.2 },
+    { text: "Solid black and white looks like this.", hold: 0.8 },
     {
-      text: "Some readers can handle it. OpenCV's mostly can't.\nHere's how it did on every frame.",
-      hold: 1.2,
-    },
-    { text: `It could read ${pct(plain.read)} of them.`, hold: 1 },
-    {
-      text: `It found the corners in ${pct(plain.found)} of frames.\nIt just couldn't read what was between them.`,
-      hold: 0.8,
-    },
-    {
-      text: "The problem is large areas of solid color.\nWithout edges to follow, a reader loses its place in the grid.",
+      text: `Some readers can handle it. OpenCV's mostly can't.\nIt only reads ${pct(solid.read)} of the frames.`,
       hold: 1,
     },
     {
-      text: "So break them up.\nWhite dots in the black, black diagonals in the white.",
-      hold: 1.6,
+      text: "The problem is large areas of solid color.\nWithout edges to follow, a reader loses its place in the grid.",
+      hold: 0.7,
     },
     {
-      text: `It's the same picture and the same solver. Now ${pct(pattern.read)} of frames can be read.`,
-      hold: 1.8,
+      text: "So break them up.\nWhite dots in the black, black diagonals in the white.",
+      hold: 1,
+    },
+    {
+      text: `It's the same picture and the same solver.\nNow it reads ${pct(pattern.read)} of them.`,
+      hold: 1.2,
     },
     {
       text: "It also plays at 5 frames a second,\nso a camera is less likely to catch two frames in one shot.",
-      hold: 2.4,
+      hold: 0.8,
     },
   ],
   draw(c, k) {
     // the video pauses on one frame while the pattern goes in
-    const pause = k.since(4);
-    const resume = k.since(6);
+    const pause = k.since(2);
+    const resume = k.since(4);
     const f = pause < 0 ? (FROM + k.t) * 5 : resume < 0 ? HERO : HERO + resume * 5;
-    const sweep = k.since(5, 1.2) / 1.8;
-    const a = frame("2024_plain", f);
-    const b = frame("2024_pattern", f);
+    const sweep = k.since(3, 1.2) / 1.8;
+    const a = frame("solid", f);
+    const b = frame("reserve_3", f);
     const cx = lerp(960, 540, k.p(1, 0, 0.7));
     grid(c, QR, cx, 454, 12, 1, (i) => {
       if (sweep >= 1.2) return bw(b)(i);
@@ -129,13 +124,13 @@ export const scan: Scene = {
     });
 
     // close-ups of both patterns, 12 squares wide
-    const zoom = k.p(5, 0.5, 0.4) * (1 - k.p(6, 0, 0.3));
+    const zoom = k.p(3, 0.5, 0.4) * (1 - k.p(4, 0, 0.3));
     if (zoom > 0) {
       const swatch = (y: number, dark: boolean, delay: number, label: string) => {
         c.save();
         c.globalAlpha = zoom;
         const s = 25;
-        const on = k.since(5, delay) >= 0 ? "pattern" : "plain";
+        const on = k.since(3, delay) >= 0 ? "pattern" : "solid";
         for (let j = 0; j < 12; j++)
           for (let i = 0; i < 24; i++) {
             c.fillStyle = pictureBit(dark, i + 1, j + 2, on) ? INK : "#fff";
@@ -151,36 +146,36 @@ export const scan: Scene = {
       swatch(540, false, 2, "white areas");
     }
 
-    const first = 1 - k.p(5, 0, 0.35);
-    frames(c, plain.perFrame, Math.floor(k.p(1, 1.8, 3, (t) => t) * plain.perFrame.length), first);
-    big(c, pct(plain.read), "of frames read", k.p(2, 0, 0.3) * first);
-    const second = 1 - k.p(7, 0, 0.3);
+    const first = 1 - k.p(3, 0, 0.35);
+    frames(c, solid.perFrame, Math.floor(k.p(1, 1.8, 3, (t) => t) * solid.perFrame.length), first);
+    big(c, pct(solid.read), "of frames read", k.p(1, 4.8, 0.3) * first);
+    const second = 1 - k.p(5, 0, 0.3);
     frames(
       c,
       pattern.perFrame,
-      Math.floor(k.p(6, 0.2, 2.2, (t) => t) * pattern.perFrame.length),
+      Math.floor(k.p(4, 0.2, 2.2, (t) => t) * pattern.perFrame.length),
       second,
     );
-    big(c, pct(pattern.read), "of frames read", k.p(6, 2.2, 0.3) * second);
+    big(c, pct(pattern.read), "of frames read", k.p(4, 2.2, 0.3) * second);
 
     track(
       c,
       230,
       30,
-      k.p(7, 0.3, 0.3),
-      k.p(7, 0.7, 1.4, (t) => t),
+      k.p(5, 0.3, 0.3),
+      k.p(5, 0.7, 1.4, (t) => t),
     );
     track(
       c,
       530,
       5,
-      k.p(7, 2.4, 0.3),
-      k.p(7, 2.8, 1.4, (t) => t),
+      k.p(5, 2.4, 0.3),
+      k.p(5, 2.8, 1.4, (t) => t),
     );
     text(c, "each shot is 1/60 of a second", PX, 800, {
       font: sans(32),
       color: GRAY,
-      alpha: k.p(7, 0.7, 0.3),
+      alpha: k.p(5, 0.7, 0.3),
     });
   },
 };

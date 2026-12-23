@@ -58,7 +58,7 @@ export type Scene = {
 
 const plain = (text: string) => text.replace(/\{\w:([^}]*)\}/g, "$1").replace(/\n/g, " ");
 const lineDur = (l: Line) =>
-  (l.text ? Math.max(2.2, 0.9 + plain(l.text).length / 17) : 0) + (l.hold ?? 0);
+  (l.text ? Math.max(2.2, 0.8 + plain(l.text).length / 18) : 0) + (l.hold ?? 0);
 
 export const CARD = 2.3;
 

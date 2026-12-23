@@ -1,6 +1,0 @@
-[package]
-name = "fuqr-reference"
-version = "0.0.0"
-edition = "2021"
-[dependencies]
-fuqr = "=1.0.0"

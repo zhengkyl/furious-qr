@@ -12,7 +12,7 @@ import {
   type Scene,
   text,
 } from "../engine.ts";
-import { details, IMG_H, IMG_W, QR, stencilFor } from "../legacy.ts";
+import { details, IMG_H, IMG_W, QR, stencilFor } from "../picture.ts";
 import { bw, frame, grid, messages } from "../qr.ts";
 import { readCache } from "../source.ts";
 
@@ -24,7 +24,7 @@ const END_FRAME = 40;
 
 const texts = messages();
 const grayAt = (f: number) =>
-  readCache("gray.bin").subarray(f * IMG_W * IMG_H, (f + 1) * IMG_W * IMG_H);
+  readCache("gray_13.bin").subarray(f * IMG_W * IMG_H, (f + 1) * IMG_W * IMG_H);
 // More error correction in reserve than usual, since this one is a real link
 const end = new PixelArt(stencilFor(grayAt(END_FRAME), "pattern"), 9)
   .build(new ByteEncoder(REPO), { ...details })

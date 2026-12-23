@@ -1,5 +1,5 @@
 import { type Scene } from "../engine.ts";
-import { QR } from "../legacy.ts";
+import { QR } from "../picture.ts";
 import { bw, frame, grid } from "../qr.ts";
 
 const FROM = 27; // seconds into Bad Apple
@@ -12,6 +12,6 @@ export const open: Scene = {
     { text: "And you can still scan it.", hold: 1 },
   ],
   draw(c, k) {
-    grid(c, QR, 960, 454, 12, 1, bw(frame("2024_pattern", (FROM + k.t) * 5)));
+    grid(c, QR, 960, 454, 12, 1, bw(frame("reserve_3", (FROM + k.t) * 5)));
   },
 };

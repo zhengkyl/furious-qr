@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { buildBlueprint } from "../../typescript/src/extras/blueprint.ts";
 import { iterateMostlyDataModules, Module } from "../../typescript/src/furious-qr.ts";
 import { type Ctx, INK, type Role } from "./engine.ts";
-import { contentBytes, QR } from "./legacy.ts";
+import { contentBytes, QR } from "./picture.ts";
 import { readCache, ROOT } from "./source.ts";
 
 const loaded = new Map<string, Buffer>();
@@ -17,12 +17,13 @@ export function frame(name: string, f: number): Uint8Array {
 }
 export const messages = (): string[] => JSON.parse(readCache("texts.json").toString());
 
+type OpenCvResult = { found: number; read: number; perFrame: string };
 export const measured = JSON.parse(readFileSync(join(ROOT, "data/measured.json"), "utf8")) as {
   frames: number;
   wrong: Record<string, number>;
   camera: Record<string, number>;
-  opencv_2024_plain: { found: number; read: number; perFrame: string };
-  opencv_2024_pattern: { found: number; read: number; perFrame: string };
+  opencv_solid: OpenCvResult;
+  opencv_pattern: OpenCvResult;
 };
 
 export type Layout = {
@@ -56,7 +57,7 @@ export function layoutOf(version: number, ecl: 0 | 1 | 2 | 3, messageLen: number
   });
   return { n, role, flags, order, rank, byteCount: bp.numBytes };
 }
-export const layout13 = (msg: string) => layoutOf(13, 0, contentBytes(msg).length);
+export const layout13 = (msg: string) => layoutOf(13, 0, contentBytes(msg));
 
 const snap = (v: number) => Math.round(v);
 
@@ -120,5 +121,4 @@ export function mix(a: string, b: string, t: number): string {
 }
 
 export const HERO = 280; // the frame the teaching scenes are built around
-// Short enough that the first block can still reach every square of the picture.
-export const MSG = "apple";
+export const MSG = "bad apple";

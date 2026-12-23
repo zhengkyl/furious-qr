@@ -1,12 +1,17 @@
-// Builds out/audio.wav: a quiet synthesized bed with sounds tied to the scene
-// cues, then the real track under the finale.
+// node src/audio.ts [variation ids...]
+// Builds the soundtrack of one film: a quiet synthesized bed with sounds tied to
+// the scene cues, then the real track under the finale.
 import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CARD, Clock, hash, sceneDur } from "./engine.ts";
+import { NUDGE_AT } from "./scenes/curve.ts";
 import { PLAY_FOR, PLAY_FROM, PLAY_LINE } from "./scenes/finale.ts";
-import { scenes } from "./scenes/index.ts";
+import { film, filmName } from "./scenes/index.ts";
 import { OUT, SOURCE } from "./source.ts";
+
+const picks = process.argv.slice(2);
+const scenes = film(picks);
 
 const SR = 48000;
 const total = scenes.reduce((a, s) => a + sceneDur(s), 0);
@@ -135,56 +140,85 @@ scenes.forEach((s, i) => {
 });
 
 // ---- things that move ----
-for (let i = 0; i < 80; i++)
-  tick(
-    at("anatomy", 2, 0.5 + (i * 5.6) / 80),
-    67 + (i % 4 < 2 ? i % 4 : 0) * 5,
-    0.012,
-    0.6 - (i / 80) * 1.2,
-  );
-for (let i = 0; i < 24; i++)
-  if (0.9 + i * 0.2 < 4.6)
-    tick(
-      at("space", 2, 0.9 + i * 0.2),
-      60 + Math.floor(hash(i) * 12),
-      0.014,
-      hash(i, 2) - 0.5,
-      0.05,
-    );
-for (let i = 0; i < 30; i++) tick(at("space", 4, 0.5 + i * 0.06), 62 + i * 0.6, 0.014, 0);
-for (const [i, d] of [0.2, 0.32, 0.44, 0.56].entries())
-  pluck(at("curve", 0, d), SCALE[i], 0.035, 0.4, i / 2 - 0.8);
-pluck(at("curve", 1, 2.2), 84, 0.035, 0.4, 0.5);
-pluck(at("curve", 1, 2.5), 86, 0.035, 0.4, 0.7);
-for (let i = 0; i < 26; i++) tick(at("curve", 4, 0.4 + i * 0.1), 57 + i * 0.7, 0.01, 0);
-pluck(at("curve", 4, 3), 81, 0.05, 0.7, 0.4);
-pluck(at("curve", 4, 3.1), 86, 0.05, 0.7, 0.6);
-for (const i of [0, 1, 2, 3])
-  tick(at("switches", 1, 1.1 + i * 1.25), i < 2 ? 72 : 67, 0.04, -0.3, 0.06);
-for (const i of [0, 1, 2]) tick(at("switches", 4, 0.8 + i * 0.9), 64 + i * 3, 0.035, 0, 0.08);
-pluck(at("switches", 5, 1.2), 50, 0.12, 0.25);
-for (const i of [0, 1]) pluck(at("switches", 6, 1.4 + i * 1.9), 50 + i * 2, 0.1, 0.25);
-// the lock-in climbs as the picture fills
-for (let i = 0; i < 112; i++)
-  tick(
-    at("switches", 7, 1 + i / 16),
-    55 + (i / 112) * 24 + (i % 2) * 7,
-    0.012 + 0.006 * (i / 112),
-    Math.sin(i) * 0.5,
-  );
-pluck(at("switches", 7, 8), 62, 0.07, 0.9, -0.3);
-pluck(at("switches", 7, 8), 69, 0.07, 0.9, 0.3);
-pluck(at("switches", 7, 8.1), 74, 0.06, 0.9);
-pluck(at("budget", 3, 3), 43, 0.12, 0.5);
-for (let i = 0; i < 60; i++) tick(at("scan", 1, 1.8 + (i * 3) / 60), 50, 0.012, 0.4);
-pluck(at("scan", 2, 0), 45, 0.12, 0.6);
-for (let i = 0; i < 40; i++)
-  tick(at("scan", 5, 1.2 + (i * 1.8) / 40), 70 + (i % 3) * 4, 0.012, i / 20 - 1);
-for (let i = 0; i < 60; i++) tick(at("scan", 6, 0.2 + (i * 2.2) / 60), 74, 0.012, 0.4);
-pluck(at("scan", 6, 2.2), 81, 0.06, 0.7);
-pluck(at("scan", 6, 2.3), 86, 0.06, 0.7, 0.3);
+const has = (id: string) => scenes.some((s) => s.id === id);
+// n ticks spread over dur seconds
+const ticks = (from: number, dur: number, n: number, midi: (i: number) => number, gain = 0.012) => {
+  for (let i = 0; i < n; i++)
+    tick(from + (i * dur) / n, midi(i), gain, 0.6 * Math.sin(i * 1.7), 0.035);
+};
+const chord = (t: number, notes = [74, 81, 86], gain = 0.045) =>
+  notes.forEach((m, i) => pluck(t + i * 0.05, m, gain, 0.7, i * 0.4 - 0.4));
+const thud = (t: number) => pluck(t, 43, 0.12, 0.5);
+
+ticks(at("anatomy", 2, 0.5), 5.6, 80, (i) => 67 + (i % 4 < 2 ? i % 4 : 0) * 5);
+
+ticks(at("size", 0, 0.8), 5.4, 39, (i) => 57 + i * 0.6);
+for (const i of [0, 1, 2]) pluck(at("size", 1, 0.3 + i * 0.7), 74 + i * 5, 0.045, 0.5, i - 1);
+for (let i = 0; i < 9; i++)
+  pluck(at("size", 2, 0.75 + i * 0.22), i < 4 ? 81 : i === 4 ? 78 : 57, 0.03, 0.3, i / 5 - 0.8);
+for (let i = 0; i < 4; i++) pluck(at("size", 5, 0.4 + i * 0.35), 81 - i * 3, 0.035, 0.4, 0);
+thud(at("size", 6, 0.6));
+for (let i = 0; i < 4; i++) pluck(at("size", 7, 0.7 + i * 1.15), 69 + i * 4, 0.04, 0.4, 0.4);
+
+ticks(at("space", 2, 0.9), 3.6, 18, (i) => 60 + Math.floor(hash(i) * 12), 0.014);
+ticks(at("space", 4, 0.5), 1.8, 30, (i) => 62 + i * 0.6, 0.014);
+
+if (has("rules")) {
+  // the running XOR eases in and out, so invert the easing for each row
+  for (let i = 0; i < 6; i++) {
+    const p = i / 6;
+    const t = p < 0.5 ? Math.cbrt(p / 4) : 1 - Math.cbrt((1 - p) / 4);
+    tick(at("rules", 1, 0.9 + 3 * t), 62 + i * 2, 0.035, 0, 0.07);
+  }
+  chord(at("rules", 1, 4.1));
+  thud(at("rules", 2, 0.8));
+  tick(at("rules", 3, 0.5), 60, 0.03, 0, 0.06);
+  chord(at("rules", 3, 3));
+  tick(at("rules", 4, 0.9), 65, 0.03, 0, 0.06);
+  chord(at("rules", 4, 3));
+  thud(at("rules", 5, 1.6));
+  for (const i of [0, 1]) tick(at("rules", 6, 1 + i * 0.12), 65 + i * 4, 0.03, i - 0.5, 0.06);
+  chord(at("rules", 6, 3.6), [74, 78, 81, 86]);
+  ticks(at("rules", 7, 0.3), 0.9, 19, (i) => 69 + (i % 5) * 2);
+  for (const i of [0, 1]) ticks(at("rules", 7, 3.2 + i * 1.7), 0.5, 13, (n) => 74 + (n % 3) * 4);
+}
+if (has("curve")) {
+  for (const [i, d] of [0.2, 0.32, 0.44, 0.56].entries())
+    pluck(at("curve", 0, d), SCALE[i], 0.035, 0.4, i / 2 - 0.8);
+  pluck(at("curve", 1, 2.2), 84, 0.035, 0.4, 0.5);
+  pluck(at("curve", 1, 2.5), 86, 0.035, 0.4, 0.7);
+  thud(at("curve", 3, 0.8));
+  pluck(at("curve", 3, 5.6), 81, 0.045, 0.5);
+  ticks(at("curve", 4, 3.6), 2.4, 24, (i) => 57 + i * 0.7, 0.01);
+  chord(at("curve", 4, 6), [81, 86]);
+  ticks(at("curve", 6, 1.7), 1.5, 40, (i) => 60 + Math.floor(hash(i, 9) * 26), 0.012);
+  for (let n = 0; n < 4; n++) {
+    pluck(at("curve", 7, NUDGE_AT(n)), 62, 0.06, 0.25);
+    ticks(at("curve", 7, NUDGE_AT(n)), 0.3, 10, (i) => 66 + Math.floor(hash(i, n) * 24), 0.012);
+  }
+  for (let i = 0; i < 3; i++) ticks(at("curve", 8, 3 + i * 1.3), 0.4, 10, (n) => 74 + (n % 3) * 4);
+}
+
+ticks(at("solve", 1, 0.7), 1.4, 29, (i) => 60 + i * 0.6);
+ticks(at("solve", 2, 0.6), 0.5, 7, (i) => 76 + i);
+ticks(at("solve", 3, 0.8), 0.6, 14, () => 64);
+ticks(at("solve", 4, 0.3), 2.2, 22, (i) => 60 + Math.floor(hash(i, 4) * 14), 0.011);
+chord(at("solve", 4, 2.6), [74, 78, 81, 86], 0.055);
+chord(at("solve", 5, 0.4), [69, 74, 78]);
+thud(at("solve", 6, 1.9));
+thud(at("breaks", 0, 2.4));
+for (let i = 0; i < 7; i++) tick(at("breaks", 1, 0.9 + i * 0.05), 57 + i, 0.03, 0, 0.05);
+ticks(at("breaks", 2, 0.2), 0.5, 13, (i) => 69 + i);
+ticks(at("breaks", 3, 0.9), 0.8, 13, (i) => 62 + i * 0.7);
+thud(at("breaks", 3, 3.2));
+
+ticks(at("scan", 1, 1.8), 3, 60, () => 50);
+pluck(at("scan", 1, 4.8), 45, 0.12, 0.6);
+ticks(at("scan", 3, 1.2), 1.8, 40, (i) => 70 + (i % 3) * 4);
+ticks(at("scan", 4, 0.2), 2.2, 60, () => 74);
+chord(at("scan", 4, 2.2), [81, 86], 0.06);
 for (const i of [0, 1, 2, 3, 4])
-  pluck(at("today", 5, 1 + i * 0.75), [86, 84, 81, 76, 64][i], 0.045, 0.4, i / 2.5 - 0.8);
+  pluck(at("reserve", 0, 0.8 + i * 0.85), [86, 84, 81, 76, 64][i], 0.045, 0.4, i / 2.5 - 0.8);
 
 // ---- finale: scanner beep, then the song ----
 tick(reveal, 95, 0.12, 0, 0.14);
@@ -251,5 +285,5 @@ for (let i = 0; i < len; i++) {
   wav.writeInt16LE(Math.round(Rt[i] * g * 32767), 46 + i * 4);
 }
 mkdirSync(OUT, { recursive: true });
-writeFileSync(join(OUT, "audio.wav"), wav);
+writeFileSync(join(OUT, `${filmName(picks)}.wav`), wav);
 console.log(`audio ${total.toFixed(1)}s, peak ${peak.toFixed(2)}, song at ${music.toFixed(2)}s`);

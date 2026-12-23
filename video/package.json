@@ -12,7 +12,6 @@
     "@fontsource/instrument-sans": "^5.3.1",
     "@napi-rs/canvas": "^1.2.1",
     "@types/node": "^26.6.12",
-    "typescript": "^7.1.2",
-    "zxing-wasm": "^3.1.9"
+    "typescript": "^7.1.2"
   }
 }

@@ -16,7 +16,7 @@ import {
   GRAY,
   text,
 } from "../engine.ts";
-import { bitPos, details, IMG_H, IMG_W, K, mask0, PAD_T, QR, stencilFor } from "../legacy.ts";
+import { bitPos, details, IMG_H, IMG_W, K, mask0, PAD_T, QR, stencilFor } from "../picture.ts";
 import { grid, HERO, layout13, mix, MSG } from "../qr.ts";
 import { readCache } from "../source.ts";
 
@@ -29,8 +29,8 @@ export function encodeWithPadding(pad: (block: number, byte: number, old: number
 }
 
 export const heroGray = () =>
-  readCache("gray.bin").subarray(HERO * IMG_W * IMG_H, (HERO + 1) * IMG_W * IMG_H);
-export const heroStencil = stencilFor(heroGray(), "plain");
+  readCache("gray_13.bin").subarray(HERO * IMG_W * IMG_H, (HERO + 1) * IMG_W * IMG_H);
+export const heroStencil = stencilFor(heroGray(), "solid");
 
 export const spec = encodeWithPadding((_b, _i, old) => old);
 const noisy = Array.from({ length: 24 }, (_, v) =>
@@ -68,7 +68,7 @@ export const space: Scene = {
   id: "space",
   card: "Free space",
   lines: [
-    { text: "Here's the same message in a much bigger code.", hold: 0.8 },
+    { text: "Here's that same short message in version 13.", hold: 0.8 },
     {
       text: "Almost all of it is {p:padding}:\nthe same two bytes, repeated to fill the space.",
       hold: 0.6,

@@ -1,46 +1,62 @@
 // Solves every 5 fps frame once. Scenes and tools/scan_test.py read the results.
-import { mkdirSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PixelArt } from "../../typescript/src/extras/PixelArt.ts";
-import { ByteEncoder } from "../../typescript/src/furious-qr.ts";
-import { details, IMG_H, IMG_W, paintPatterns, solve2024, stencilFor } from "./legacy.ts";
-import { CACHE, messageAt, sourceFrames } from "./source.ts";
+import { ByteEncoder, type Version } from "../../typescript/src/furious-qr.ts";
+import { geometry, type Style, stencilFor, VERSION } from "./picture.ts";
+import { CACHE, messageAt, SOURCE } from "./source.ts";
 
 const RESERVES = [0, 3, 6, 9, 13];
+const VERSIONS = [5, 7, 9, 11, 13, 15, 17, 19, 21];
+const SIZE_STEP = 4; // size_* only has every 4th frame
 
 mkdirSync(CACHE, { recursive: true });
-const gray = sourceFrames(5, IMG_W, IMG_H);
-const texts = gray.map((_, f) => messageAt(f / 5));
-const plain = gray.map((g) => stencilFor(g, "plain"));
-const pattern = gray.map((g) => stencilFor(g, "pattern"));
+// Decoding is the slow part, so scale to every version in one pass.
+const scales = VERSIONS.map((v, i) => {
+  const { w, h } = geometry(v);
+  return `[s${i}]scale=${w}:${h}:flags=bilinear[o${i}]`;
+});
+execFileSync("ffmpeg", [
+  ...["-v", "error", "-y", "-i", SOURCE, "-an", "-filter_complex"],
+  `fps=5,split=${VERSIONS.length}${VERSIONS.map((_, i) => `[s${i}]`).join("")};${scales.join(";")}`,
+  ...VERSIONS.flatMap((v, i) =>
+    ["-map", `[o${i}]`, "-pix_fmt", "gray", "-f", "rawvideo"].concat(join(CACHE, `gray_${v}.bin`)),
+  ),
+]);
+const grayOf = (version: number) => {
+  const { w, h } = geometry(version);
+  const raw = readFileSync(join(CACHE, `gray_${version}.bin`));
+  return Array.from({ length: raw.length / (w * h) }, (_, f) =>
+    raw.subarray(f * w * h, (f + 1) * w * h),
+  );
+};
+const total = grayOf(VERSION).length;
+const texts = Array.from({ length: total }, (_, f) => messageAt(f / 5));
 
 const wrong: Record<string, number> = {};
-function save(
-  name: string,
-  stencils: Uint8Array[],
-  solve: (st: Uint8Array, f: number) => Uint8Array,
-) {
+function solve(name: string, style: Style, reserve: number, version = VERSION, step = 1) {
+  const gray = grayOf(version);
+  const frames: Uint8Array[] = [];
+  let art: PixelArt | null = null;
   let n = 0;
-  const frames = stencils.map((st, f) => {
-    const m = solve(st, f);
+  for (let f = 0; f < total; f += step) {
+    const st = stencilFor(gray[f], style, version);
+    art ??= new PixelArt(st, reserve);
+    art.weightedStencil = st;
+    const m = art
+      .build(new ByteEncoder(texts[f]), { version: version as Version, ecl: 0, mask: 0 })
+      .matrix.map((v) => v & 1);
     for (let i = 0; i < m.length; i++) if (st[i] >> 1 && (st[i] & 1) !== m[i]) n++;
-    return m;
-  });
+    frames.push(m);
+  }
   wrong[name] = n / frames.length;
   writeFileSync(join(CACHE, `${name}.bin`), Buffer.concat(frames));
 }
 
-const old = (st: Uint8Array, f: number) => paintPatterns(solve2024(texts[f], st).matrix, st);
-save("2024_plain", plain, old);
-save("2024_pattern", pattern, old);
-for (const reserve of RESERVES) {
-  const art = new PixelArt(pattern[0], reserve);
-  save(`reserve_${reserve}`, pattern, (st, f) => {
-    art.weightedStencil = st;
-    return art.build(new ByteEncoder(texts[f]), { ...details }).matrix.map((v) => v & 1);
-  });
-}
-writeFileSync(join(CACHE, "gray.bin"), Buffer.concat(gray));
+solve("solid", "solid", 3);
+for (const r of RESERVES) solve(`reserve_${r}`, "pattern", r);
+for (const v of VERSIONS) if (v !== VERSION) solve(`size_${v}`, "pattern", 3, v, SIZE_STEP);
 writeFileSync(join(CACHE, "texts.json"), JSON.stringify(texts));
 writeFileSync(join(CACHE, "wrong.json"), JSON.stringify(wrong));
-console.log(`${gray.length} frames, wrong picture squares per frame:`, wrong);
+console.log(`${total} frames, wrong picture squares per frame:`, wrong);

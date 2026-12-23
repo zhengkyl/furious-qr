@@ -7,36 +7,6 @@ export const SOURCE = join(ROOT, "assets/bad_apple.mp4");
 export const CACHE = join(ROOT, "cache");
 export const OUT = join(ROOT, "out");
 
-// Gray frames of the source video, sampled at fps, scaled like the example did.
-export function sourceFrames(
-  fps: number,
-  w: number,
-  h: number,
-  start = 0,
-  dur?: number,
-  flags = "bilinear",
-): Uint8Array[] {
-  const raw = execFileSync(
-    "ffmpeg",
-    ["-v", "error", "-ss", String(start), ...(dur ? ["-t", String(dur)] : [])].concat([
-      "-i",
-      SOURCE,
-      "-an",
-      "-vf",
-      `fps=${fps},scale=${w}:${h}:flags=${flags}`,
-      "-pix_fmt",
-      "gray",
-      "-f",
-      "rawvideo",
-      "-",
-    ]),
-    { maxBuffer: 2 ** 31 - 1 },
-  );
-  const frames: Uint8Array[] = [];
-  for (let i = 0; i + w * h <= raw.length; i += w * h) frames.push(raw.subarray(i, i + w * h));
-  return frames;
-}
-
 // The per-frame messages live in the original example, so read them from git
 // history instead of keeping a second copy.
 let lyrics: { from: number; to: number; text: string }[] | null = null;

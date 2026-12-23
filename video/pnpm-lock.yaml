@@ -23,9 +23,6 @@ importers:
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
-      zxing-wasm:
-        specifier: ^3.1.9
-        version: 3.1.9(@types/emscripten@1.41.6)
 
 packages:
 
@@ -104,9 +101,6 @@ packages:
   '@napi-rs/canvas@1.2.1':
     resolution: {integrity: sha512-dTFJYKi4eE9Yr9FlLi7hN/Q+15VVmpnA1HrKkTzGQuWiVw5MWBL2reLXAaXUMENmzKxtlqYCtCp1NIeQqx+uEA==}
     engines: {node: '>= 10'}
-
-  '@types/emscripten@1.41.6':
-    resolution: {integrity: sha512-uN+9i8bFT5CUcZfyIEYDrSueACEyKGbUs5kC/72DGlZZoinh84sJfVV0i8UOJD1asdzkvLPBRrKs41kZ8MdEXg==}
 
   '@types/node@26.6.12':
     resolution: {integrity: sha512-h66s0eBOU3ft10iH445vz5xkINr7pxStqYUwrKDsTPlSFX8cpr95NvPL7//EXRZSWHAS5lhQMp+sRWO5a3teXg==}
@@ -245,11 +239,6 @@ packages:
   undici-types@8.9.0:
     resolution: {integrity: sha512-KTDyRTYX8sWmKXAikPHHSyc63CRPETMctyjKFupcC6OBLXT3xsN0e9aF7m+mIXutFWpUXuedtowG7iLOzp0kQg==}
 
-  zxing-wasm@3.1.9:
-    resolution: {integrity: sha512-JcAPYEebzxAg739eg3d3x9CQEFFDL/kjeFExjAT976w2ULqdOz5spxSZhi+QC/Ge8vF6Q8jGHhNsjGtoNSeu/Q==}
-    peerDependencies:
-      '@types/emscripten': '>=1.39.11'
-
 snapshots:
 
   '@fontsource/handjet@5.3.2': {}
@@ -302,8 +291,6 @@ snapshots:
       '@napi-rs/canvas-linux-x64-musl': 1.2.1
       '@napi-rs/canvas-win32-arm64-msvc': 1.2.1
       '@napi-rs/canvas-win32-x64-msvc': 1.2.1
-
-  '@types/emscripten@1.41.6': {}
 
   '@types/node@26.6.12':
     dependencies:
@@ -397,7 +384,3 @@ snapshots:
       '@typescript/typescript-win32-x64': 7.1.2
 
   undici-types@8.9.0: {}
-
-  zxing-wasm@3.1.9(@types/emscripten@1.41.6):
-    dependencies:
-      '@types/emscripten': 1.41.6
