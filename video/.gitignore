@@ -1,0 +1,6 @@
+# source video is not redistributed, see README
+assets/
+# generated
+cache/
+out/
+__pycache__/
