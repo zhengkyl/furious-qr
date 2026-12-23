@@ -8,7 +8,7 @@ import { geometry, type Style, stencilFor, VERSION } from "./picture.ts";
 import { CACHE, messageAt, SOURCE } from "./source.ts";
 
 const RESERVES = [0, 3, 6, 9, 13];
-const VERSIONS = [5, 7, 9, 11, 13, 15, 17, 19, 21];
+const VERSIONS = [6, VERSION, 20]; // compared when picking a size
 const SIZE_STEP = 4; // size_* only has every 4th frame
 
 mkdirSync(CACHE, { recursive: true });

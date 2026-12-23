@@ -5,8 +5,7 @@ Run `node src/prepare.ts` first. Takes about a minute on four cores.
 
 1. OpenCV's reader on undistorted frames, solid colors versus patterned.
 2. ZXing through a simulated camera (tilt, blur, uneven light, noise) for each
-   reservedEc and each version. Seeds are fixed per frame, so every variant sees
-   the same camera, and every version is shown at the same physical size.
+   reservedEc. Seeds are fixed per frame, so every variant sees the same camera.
 """
 import json
 from multiprocessing import Pool
@@ -17,23 +16,19 @@ cv2.setNumThreads(1)
 ROOT = Path(__file__).parent.parent
 CACHE = ROOT / "cache"
 TEXTS = json.loads((CACHE / "texts.json").read_text())
-MARGIN, PX = 2, 6  # quiet zone in modules, photo pixels per version 13 module
-SIZE = (69 + 2 * MARGIN + 32) * PX
+N, MARGIN, PX = 69, 2, 6  # PX is photo pixels per module
+SIZE = (N + 2 * MARGIN + 32) * PX
 BLUR, NOISE = 0.35 * PX, 5  # in photo pixels
 RESERVES = [0, 3, 6, 9, 13]
-VERSIONS = [5, 7, 9, 11, 15, 17, 19, 21]  # 13 is reserve_3
-STEP = 4  # size_* files only have every 4th frame
+STEP = 4  # only every 4th frame goes through the camera
 
 
 def page(name, f):
-    version, f = (int(name[5:]), f // STEP) if name.startswith("size_") else (13, f)
-    n = version * 4 + 17
-    m = np.fromfile(CACHE / f"{name}.bin", np.uint8, n * n, offset=f * n * n).reshape(n, n)
+    m = np.fromfile(CACHE / f"{name}.bin", np.uint8, N * N, offset=f * N * N).reshape(N, N)
     # undo the 90 degree rotation, like the video does
     a = np.rot90(np.where(m, 0, 255).astype(np.uint8), -1)
     a = np.pad(a, MARGIN, constant_values=255)
-    around = round(a.shape[0] * 16 / 73)
-    return np.pad(a, around, constant_values=235)  # whatever surrounds the video
+    return np.pad(a, 16, constant_values=235)  # whatever surrounds the video
 
 
 def camera(img, seed):
@@ -83,7 +78,7 @@ if __name__ == "__main__":
         sample = range(0, len(TEXTS), STEP)
         out["camera"] = {
             name: sum(p.map(zxing, [(name, f) for f in sample], chunksize=8)) / len(sample)
-            for name in [f"reserve_{r}" for r in RESERVES] + [f"size_{v}" for v in VERSIONS]
+            for name in [f"reserve_{r}" for r in RESERVES]
         }
     (ROOT / "data").mkdir(exist_ok=True)
     (ROOT / "data/measured.json").write_text(json.dumps(out, indent=2) + "\n")

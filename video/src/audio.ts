@@ -153,9 +153,11 @@ const thud = (t: number) => pluck(t, 43, 0.12, 0.5);
 ticks(at("anatomy", 2, 0.5), 5.6, 80, (i) => 67 + (i % 4 < 2 ? i % 4 : 0) * 5);
 
 ticks(at("size", 0, 0.8), 5.4, 39, (i) => 57 + i * 0.6);
-for (const i of [0, 1, 2]) pluck(at("size", 1, 0.3 + i * 0.7), 74 + i * 5, 0.045, 0.5, i - 1);
-for (let i = 0; i < 9; i++)
-  pluck(at("size", 2, 0.75 + i * 0.22), i < 4 ? 81 : i === 4 ? 78 : 57, 0.03, 0.3, i / 5 - 0.8);
+for (const i of [0, 1, 2]) pluck(at("size", 1, 0.2 + i * 0.5), 74 + i * 5, 0.045, 0.5, i - 1);
+ticks(at("size", 1, 3), 0.6, 20, (i) => 69 + (i % 4) * 3);
+ticks(at("size", 2, 0.5), 2, 40, (i) => 55 + Math.floor((i + 1) / 7) * 5, 0.014);
+chord(at("size", 2, 3.6), [74, 81]);
+for (const t of [1.5, 2.6]) pluck(at("size", 3, t), 50, 0.09, 0.35, t - 2);
 for (let i = 0; i < 4; i++) pluck(at("size", 5, 0.4 + i * 0.35), 81 - i * 3, 0.035, 0.4, 0);
 thud(at("size", 6, 0.6));
 for (let i = 0; i < 4; i++) pluck(at("size", 7, 0.7 + i * 1.15), 69 + i * 4, 0.04, 0.4, 0.4);

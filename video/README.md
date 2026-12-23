@@ -56,7 +56,7 @@ Error correction has two:
 Byte counts are computed from the code layout. Scan rates come from `tools/scan_test.py`, which writes `data/measured.json`. It needs `pip install opencv-python-headless zxing-cpp`.
 
 - **8% and 74% of frames read**: OpenCV's `QRCodeDetector` on all 1160 undistorted frames, without and with the pattern. ZXing reads all of them either way.
-- **Photos that scan**: ZXing on a simulated camera (tilt, blur, uneven light, noise). One chart changes the version and the other changes `reservedEc`, with the same blur. More or less blur moves the version where scanning stops working. This is not a test with real phones.
+- **Photos that scan**: `PixelArt` with different `reservedEc`, read with ZXing through a simulated camera (tilt, blur, uneven light, noise). This is not a test with real phones.
 
 `tools/check_video.py` scans the finished MP4 and lists what every code says.
 

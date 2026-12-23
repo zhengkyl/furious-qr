@@ -1,9 +1,10 @@
 import { type Canvas, createCanvas } from "@napi-rs/canvas";
-import { generate, type Version } from "../../../typescript/src/furious-qr.ts";
+import { buildBlueprint } from "../../../typescript/src/extras/blueprint.ts";
+import { generate, Module, type Version } from "../../../typescript/src/furious-qr.ts";
 import {
+  clamp,
   type Ctx,
   easeOut,
-  FAINT,
   GRAY,
   INK,
   lerp,
@@ -14,7 +15,7 @@ import {
   text,
 } from "../engine.ts";
 import { blockAt, BLOCKS, covered, geometry, K, LEVELS, N, QR, R, VERSION } from "../picture.ts";
-import { grid, HERO, layout13, measured, mix, MSG } from "../qr.ts";
+import { grid, HERO, layout13, mix, MSG } from "../qr.ts";
 import { readCache } from "../source.ts";
 import { spec } from "./space.ts";
 
@@ -44,61 +45,108 @@ function heroAt(version: number) {
 // Any version at the same physical size. Drawn large first, since the squares
 // rarely come out to whole pixels.
 const sheets = new Map<string, Canvas>();
-function sized(c: Ctx, key: string, m: Uint8Array, cx: number, cy: number, side: number, turn = 0) {
-  const n = Math.sqrt(m.length);
+function sized(
+  c: Ctx,
+  key: string,
+  version: number,
+  fill: (i: number) => string | null,
+  cx: number,
+  cy: number,
+  side: number,
+  turn = 0,
+) {
+  const n = geometry(version).qr;
   if (!sheets.has(key)) {
     const s = Math.ceil((side * 1.5) / n);
     const sheet = createCanvas(n * s, n * s);
-    grid(sheet.getContext("2d"), n, (n * s) / 2, (n * s) / 2, s, turn, (i) => (m[i] ? INK : null));
+    grid(sheet.getContext("2d"), n, (n * s) / 2, (n * s) / 2, s, turn, fill);
     sheets.set(key, sheet);
   }
   c.drawImage(sheets.get(key)!, cx - side / 2, cy - side / 2, side, side);
 }
 
-const SHOWN = [5, 13, 21];
+// ---- alignment patterns ----
+const alignment = (version: number) => {
+  const { matrix } = buildBlueprint(version as Version, 0, 0);
+  return (i: number) => (matrix[i] & Module.ALIGNMENT) !== 0;
+};
+const COUNTS = Array.from({ length: 40 }, (_, i) => {
+  const { qr } = geometry(i + 1);
+  const on = alignment(i + 1);
+  return Array.from({ length: qr * qr }, (_, p) => +on(p)).reduce((a, b) => a + b) / 25;
+});
+const beforeJump = (version: number) =>
+  version > 1 && version < 40 && COUNTS[version] > COUNTS[version - 1];
+const PICKS = [6, VERSION, 20];
+if (!PICKS.every(beforeJump)) throw new Error("the alignment pattern count jumps somewhere else");
 
-const SCANS = [5, 7, 9, 11, 13, 15, 17, 19, 21].map((v) => ({
-  v,
-  scans: measured.camera[v === VERSION ? "reserve_3" : `size_${v}`],
-}));
-function chart(c: Ctx, grow: number, focus: number) {
-  const x0 = 420;
-  const step = 134;
-  const y0 = 740;
-  const y1 = 170;
-  text(c, "photos that scan", x0 - 22, y1 - 44, { font: sans(32), color: GRAY, align: "right" });
-  text(c, "version", x0 - 22, y0 + 50, { font: sans(32), color: GRAY, align: "right" });
-  for (const v of [0, 0.5, 1]) {
-    const y = y0 - v * (y0 - y1);
-    c.fillStyle = v === 0 ? "#9a9a9a" : FAINT;
-    c.fillRect(x0, y - 1, step * SCANS.length, 2);
-    text(c, `${v * 100}%`, x0 - 22, y + 12, { font: sans(34), align: "right", color: GRAY });
-  }
-  SCANS.forEach(({ v, scans }, i) => {
-    const a = easeOut(Math.min(1, Math.max(0, grow * (SCANS.length + 2) - i) / 3));
+// Three versions side by side
+function compare(
+  c: Ctx,
+  a: (i: number) => number,
+  marked: number, // 0 shows the picture, 1 shows the alignment patterns
+  note: number,
+) {
+  PICKS.forEach((v, i) => {
+    if (a(i) <= 0) return;
+    const cx = 370 + i * 590;
+    c.save();
+    c.globalAlpha *= a(i);
+    text(c, `version ${v}`, cx - 265, 148, { font: pixel(64) });
+    const hero = heroAt(v);
+    sized(c, `hero${v}`, v, (p) => (hero[p] ? INK : null), cx, 446, 530, 1);
+    if (marked > 0) {
+      c.globalAlpha *= marked;
+      c.fillStyle = "#fff";
+      c.fillRect(cx - 266, 180, 532, 532);
+      const code = codeOf(v);
+      const on = alignment(v);
+      const fill = (p: number) =>
+        on(p) ? (code[p] ? "#ff5a00" : "#ffd3bd") : code[p] ? "#dcdcdc" : null;
+      sized(c, `align${v}`, v, fill, cx, 446, 530, 1);
+    }
+    c.restore();
+    const n = COUNTS[v - 1];
+    text(c, `${n} alignment pattern${n === 1 ? "" : "s"}`, cx - 265, 768, {
+      font: pixel(48),
+      color: "#d44a00",
+      alpha: a(i) * note,
+    });
+  });
+}
+
+// How many alignment patterns every version has
+function stairs(c: Ctx, grow: number, focus: number) {
+  const x0 = 240;
+  const step = 36;
+  const y0 = 750;
+  const unit = 12.2;
+  COUNTS.forEach((n, i) => {
+    const a = easeOut(clamp((grow * 46 - i) / 6));
     if (a <= 0) return;
-    const on = v === VERSION ? 1 : 0;
-    const x = x0 + i * step + 22;
-    const h = Math.max(4, scans * (y0 - y1) * a);
-    c.fillStyle = mix(INK, "#cfcfcf", focus * (1 - on));
-    c.fillRect(x, y0 - h, step - 44, h);
-    const mid = x + (step - 44) / 2;
-    text(c, `${Math.round(scans * 100)}%`, mid, y0 - h - 16, {
-      font: pixel(48),
-      align: "center",
-      alpha: a * (1 - 0.6 * focus * (1 - on)),
-    });
-    text(c, String(v), mid, y0 + 50, {
-      font: pixel(48),
-      align: "center",
-      alpha: a * (1 - 0.6 * focus * (1 - on)),
-    });
+    const v = i + 1;
+    const last = beforeJump(v);
+    const x = x0 + i * step;
+    c.fillStyle = mix("#ff5a00", last ? INK : "#dcdcdc", focus);
+    c.fillRect(x + 3, y0 - n * unit * a, step - 6, n * unit * a);
+    if (last || v === 40)
+      text(c, String(n), x + step / 2, y0 - n * unit - 16, {
+        font: pixel(48),
+        align: "center",
+        color: "#d44a00",
+        alpha: a,
+      });
+    if (last)
+      text(c, String(v), x + step / 2, y0 + 50, {
+        font: pixel(52),
+        align: "center",
+        alpha: Math.max(0.35, focus) * a,
+      });
   });
-  text(c, "simulated blurry phone photos, all the same size, read with ZXing", 1023, y0 + 112, {
-    font: sans(30),
-    color: GRAY,
-    align: "center",
-  });
+  c.fillStyle = "#9a9a9a";
+  c.fillRect(x0, y0, step * COUNTS.length, 3);
+  text(c, "version", x0 - 20, y0 + 48, { font: sans(32), color: GRAY, align: "right" });
+  text(c, "alignment patterns in each version", x0, 170, { font: pixel(64) });
 }
 
 function levels(c: Ctx, shown: (i: number) => number, need: number) {
@@ -143,9 +191,15 @@ export const size: Scene = {
       text: "QR codes come in 40 sizes, called versions.\nThe smallest is 21 squares wide. The biggest is 177.",
       hold: 0.4,
     },
-    { text: "A bigger version has more squares, so the picture is sharper.", hold: 0.6 },
-    { text: "But each square gets smaller, and harder for a camera to read.", hold: 1 },
-    { text: "Version 13 is about as big as we can go.", hold: 0.5 },
+    {
+      text: "A bigger version makes a sharper picture.\nIt also needs more alignment patterns, which correct for tilt.",
+      hold: 0.8,
+    },
+    {
+      text: "The number of them only jumps every seven versions.\nSo the best picks are the ones right before a jump.",
+      hold: 0.8,
+    },
+    { text: "Version 6 is too small, and I thought 20 looked ugly.\nThat leaves 13.", hold: 1.4 },
     {
       text: `It's ${QR} squares wide. Take away the squares that never change,\nand there's room for ${BYTES} bytes.`,
       hold: 0.6,
@@ -169,7 +223,8 @@ export const size: Scene = {
       c.save();
       c.globalAlpha = grow;
       const v = 1 + Math.round(39 * k.p(0, 0.8, 5.4));
-      sized(c, `code${v}`, codeOf(v), 700, 454, 780);
+      const code = codeOf(v);
+      sized(c, `code${v}`, v, (p) => (code[p] ? INK : null), 700, 454, 780);
       const w = v * 4 + 17;
       text(c, `version ${v}`, 1210, 440, { font: pixel(120) });
       text(c, `${w} × ${w}`, 1210, 520, { font: pixel(72), color: GRAY });
@@ -178,24 +233,21 @@ export const size: Scene = {
 
     const pics = 1 - k.p(2, 0, 0.35);
     if (pics > 0) {
-      SHOWN.forEach((v, i) => {
-        const a = k.p(1, 0.3 + i * 0.7, 0.4) * pics;
-        if (a <= 0) return;
-        c.save();
-        c.globalAlpha = a;
-        const cx = 370 + i * 590;
-        sized(c, `hero${v}`, heroAt(v), cx, 490, 530, 1);
-        text(c, `version ${v}`, cx - 265, 192, { font: pixel(64) });
-        c.restore();
-      });
+      const marked = k.p(1, 3, 0.6);
+      compare(c, (i) => k.p(1, 0.2 + i * 0.5, 0.4) * pics, marked, marked);
     }
-
-    const bars = k.p(2, 0.3, 0.4) * (1 - k.p(4, 0, 0.35));
-    if (bars > 0) {
+    const jumps = k.p(2, 0.3, 0.4) * (1 - k.p(3, 0, 0.35));
+    if (jumps > 0) {
       c.save();
-      c.globalAlpha = bars;
-      chart(c, k.p(2, 0.6, 2.4), k.p(3, 0.2, 0.4));
+      c.globalAlpha = jumps;
+      stairs(c, k.p(2, 0.5, 2), k.p(2, 3.6, 0.5));
       c.restore();
+    }
+    const pick = k.p(3, 0.3, 0.4) * (1 - k.p(4, 0, 0.35));
+    if (pick > 0) {
+      // 6 goes first, then 20
+      const out = [k.p(3, 1.5, 0.4), 0, k.p(3, 2.6, 0.4)];
+      compare(c, (i) => pick * (1 - 0.85 * out[i]), 0, 0);
     }
 
     const count = k.p(4, 0.3, 0.4) * (1 - k.p(5, 0, 0.35));
